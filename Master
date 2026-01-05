@@ -1,0 +1,152 @@
+import { useState, useEffect } from "react"; import { Card, CardContent } from "@/components/ui/card"; import { Button } from "@/components/ui/button"; import { Input } from "@/components/ui/input"; import { Progress } from "@/components/ui/progress"; import { Select, SelectItem } from "@/components/ui/select"; import { LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer } from "recharts";
+
+// --- CONFIG --- const LIFTS = ["Squat", "Bench", "Deadlift", "Overhead Press", "Accessory"];
+
+const xpForSet = ({ reps, weight, exercise, isPR }) => { let base = reps * weight * 0.1; if (["Squat", "Bench", "Deadlift"].includes(exercise)) base *= 1.25; if (isPR) base *= 2; return Math.floor(base); };
+
+const xpToNextLevel = (level) => Math.floor(150 * Math.pow(1.25, level));
+
+const estimate1RM = (weight, reps) => Math.floor(weight * (1 + reps / 30));
+
+const titles = [ "Untrained", "Novice", "Intermediate", "Advanced", "Elite", "Legend", ];
+
+// --- SKILLS & ACHIEVEMENTS CONFIG --- const SKILLS = { Strength: { description: "Increase XP from compound lifts", bonus: 0.1 }, Hypertrophy: { description: "Increase XP from total volume", bonus: 0.1 }, Conditioning: { description: "Bonus XP for high-rep sets", bonus: 0.1 }, };
+
+const ACHIEVEMENTS = [ { id: "first_pr", name: "First PR", condition: (log) => log.some(l => l.isPR) }, { id: "hundred_sets", name: "100 Sets Logged", condition: (log) => log.length >= 100 }, { id: "big_deadlift", name: "500 lb Deadlift", condition: (log) => log.some(l => l.exercise === "Deadlift" && l.est1RM >= 500) }, ];
+
+export default function WorkoutApp() { const [level, setLevel] = useState(1); const [xp, setXp] = useState(0); const [exercise, setExercise] = useState("Squat"); const [reps, setReps] = useState(0); const [weight, setWeight] = useState(0); const [bodyweight, setBodyweight] = useState(0); const [log, const newLog = [ ...log, { date: new Date().toLocaleDateString(), exercise, reps, weight, est1RM, gainedXP, bodyweight, isPR, }, ];
+
+setLog(newLog);
+
+const unlocked = ACHIEVEMENTS.filter(a => !achievements.includes(a.id) && a.condition(newLog)).map(a => a.id);
+if (unlocked.length) setAchievements([...achievements, ...unlocked]);] = useState([]);
+
+const [prs, setPRs] = useState({}); const [skillPoints, setSkillPoints] = useState(0); const [skills, setSkills] = useState({ Strength: 0, Hypertrophy: 0, Conditioning: 0 }); const [achievements, setAchievements] = useState([]);({});
+
+useEffect(() => { const saved = localStorage.getItem("workout-data"); if (saved) { const data = JSON.parse(saved); Object.assign( { setLevel, setXp, setLog, setPRs }, data ); } }, []);
+
+useEffect(() => { localStorage.setItem( "workout-data", JSON.stringify({ level, xp, log, prs }) ); }, [level, xp, log, prs]);
+
+const handleAddSet = () => { const est1RM = estimate1RM(weight, reps); const isPR = !prs[exercise] || est1RM > prs[exercise];
+
+let skillBonus = 1 + (skills.Strength * SKILLS.Strength.bonus);
+let gainedXP = Math.floor(xpForSet({ reps, weight, exercise, isPR }) * skillBonus);({ reps, weight, exercise, isPR });
+
+let newXP = xp + gainedXP;
+let newLevel = level;
+
+while (newXP >= xpToNextLevel(newLevel)) {
+  newXP -= xpToNextLevel(newLevel);
+  newLevel += 1;
+  setSkillPoints((sp) => sp + 1);
+}(newLevel)) {
+  newXP -= xpToNextLevel(newLevel);
+  newLevel += 1;
+}
+
+setXp(newXP);
+setLevel(newLevel);
+
+if (isPR) setPRs({ ...prs, [exercise]: est1RM });
+
+setLog([
+  ...log,
+  {
+    date: new Date().toLocaleDateString(),
+    exercise,
+    reps,
+    weight,
+    est1RM,
+    gainedXP,
+    bodyweight,
+    isPR,
+  },
+]);
+
+};
+
+const title = titles[Math.min(Math.floor(level / 5), titles.length - 1)];
+
+const chartData = log .filter((l) => l.exercise === exercise) .map((l, i) => ({ name: i + 1, rm: l.est1RM }));
+
+return ( <div className="p-6 max-w-3xl mx-auto space-y-4"> <h1 className="text-3xl font-bold">Workout RPG Tracker</h1> <div className="text-sm text-muted-foreground">Title: {title}</div>
+
+<Card>
+    <CardContent className="space-y-2">
+      <div>Level {level}</div>
+      <Progress value={(xp / xpToNextLevel(level)) * 100} />
+      <div className="text-sm">{xp} / {xpToNextLevel(level)} XP</div>
+    </CardContent>
+  </Card>
+
+  <Card>
+    <CardContent className="grid grid-cols-2 gap-2">
+      <Select value={exercise} onValueChange={setExercise}>
+        {LIFTS.map((l) => (
+          <SelectItem key={l} value={l}>{l}</SelectItem>
+        ))}
+      </Select>
+      <Input type="number" placeholder="Bodyweight" onChange={(e) => setBodyweight(+e.target.value)} />
+      <Input type="number" placeholder="Reps" onChange={(e) => setReps(+e.target.value)} />
+      <Input type="number" placeholder="Weight" onChange={(e) => setWeight(+e.target.value)} />
+      <Button className="col-span-2" onClick={handleAddSet}>Log Set</Button>
+    </CardContent>
+  </Card>
+
+  <Card>
+    <CardContent>
+      <h2 className="font-semibold mb-2">Estimated 1RM Progress</h2>
+      <ResponsiveContainer width="100%" height={200}>
+        <LineChart data={chartData}>
+          <XAxis dataKey="name" />
+          <YAxis />
+          <Tooltip />
+          <Line type="monotone" dataKey="rm" strokeWidth={2} />
+        </LineChart>
+      </ResponsiveContainer>
+    </CardContent>
+  </Card>
+
+  <Card>
+    <CardContent>
+      <h2 className="font-semibold mb-2">Skill Tree</h2>
+      <div className="space-y-2">
+        {Object.keys(SKILLS).map((s) => (
+          <div key={s} className="flex justify-between items-center">
+            <div>{s} (Lv {skills[s]})</div>
+            <Button disabled={skillPoints <= 0} onClick={() => {
+              setSkills({ ...skills, [s]: skills[s] + 1 });
+              setSkillPoints(skillPoints - 1);
+            }}>Upgrade</Button>
+          </div>
+        ))}
+        <div className="text-sm">Skill Points Available: {skillPoints}</div>
+      </div>
+    </CardContent>
+  </Card>
+
+  <Card>
+    <CardContent>
+      <h2 className="font-semibold mb-2">Achievements</h2>
+      {ACHIEVEMENTS.map(a => (
+        <div key={a.id} className="text-sm">
+          {achievements.includes(a.id) ? "🏆" : "🔒"} {a.name}
+        </div>
+      ))}
+    </CardContent>
+  </Card>
+
+  <Card>
+    <CardContent>
+      <h2 className="font-semibold mb-2">Workout Log</h2>
+      {log.map((l, i) => (
+        <div key={i} className="text-sm border-b py-1">
+          {l.date} – {l.exercise}: {l.reps}×{l.weight} | 1RM {l.est1RM}
+          {l.isPR && " 🏆 PR"} (+{l.gainedXP} XP)
+        </div>
+      ))}
+    </CardContent>
+  </Card>
+</div>
+
+); }
